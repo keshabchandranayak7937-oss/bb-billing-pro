@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="or">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BB Billing Pro</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 16px; background: #f5f7fb; color: #1f2937; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; max-width: 520px; margin: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; color: #0f172a; }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+    input, select { width: 100%; padding: 10px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+    button { width: 100%; margin-top: 16px; padding: 12px; border: none; border-radius: 8px; background: #16a34a; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .summary { margin-top: 16px; padding: 12px; background: #f1f5f9; border-radius: 8px; font-size: 14px; line-height: 1.6; }
+    .status { margin-top: 10px; font-size: 13px; color: #0369a1; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>BB Billing Pro</h2>
+    <label>Entry Type</label>
+    <select id="type">
+      <option value="PURCHASE">PURCHASE</option>
+      <option value="SALE">SALE</option>
+    </select>
+
+    <label>Party / Item Name</label>
+    <input id="party" type="text" placeholder="Test Item" />
+
+    <label>Total Amount (₹)</label>
+    <input id="total" type="number" value="10" />
+
+    <label>Paid Amount (₹)</label>
+    <input id="paid" type="number" value="5" />
+
+    <button onclick="saveAndSync()">Save &amp; Sync to Sheet</button>
+
+    <div class="summary" id="summary">
+      Due: ₹5 | Profit/Loss: ₹0
+    </div>
+    <div class="status" id="status">Ready (Package: com.bbenterprises.billing.pro)</div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      sheetId: "18qGzmQMV8dHct1pK7eRG5Sz7U7Sp6IC3FvXxTGRUCzw",
+      token: "BB_SYNC_2026",
+      webAppUrl: "https://script.google.com/macros/s/AKfycbxv9cLCePBDXKrP4uuH_ryVQofiYhf4foQsVJISK24G2P_y7Y1QiOAacpoGAk/exec"
+    };
+
+    function updateSummary() {
+      const total = Number(document.getElementById("total").value || 0);
+      const paid = Number(document.getElementById("paid").value || 0);
+      const due = total - paid;
+      const type = document.getElementById("type").value;
+      const records = JSON.parse(localStorage.getItem("bb_pro_records") || "[]");
+      const sales = records.filter(r => r.type === "SALE").reduce((a, b) => a + b.total, 0);
+      const purchases = records.filter(r => r.type === "PURCHASE").reduce((a, b) => a + b.total, 0);
+      const pl = sales - purchases;
+      document.getElementById("summary").innerHTML =
+        `Type: <b>${type}</b> | Due: <b>₹${due}</b><br>` +
+        `Total Sales: ₹${sales} | Total Purchase: ₹${purchases}<br>` +
+        `Profit/Loss: <b>₹${pl}</b>`;
+    }
+
+    async function saveAndSync() {
+      const entry = {
+        type: document.getElementById("type").value,
+        party: document.getElementById("party").value || "Test Entry",
+        total: Number(document.getElementById("total").value || 0),
+        paid: Number(document.getElementById("paid").value || 0),
+        sheetId: CONFIG.sheetId,
+        token: CONFIG.token,
+        timestamp: new Date().toISOString()
+      };
+      entry.due = entry.total - entry.paid;
+
+      const records = JSON.parse(localStorage.getItem("bb_pro_records") || "[]");
+      records.push(entry);
+      localStorage.setItem("bb_pro_records", JSON.stringify(records));
+      updateSummary();
+
+      const statusEl = document.getElementById("status");
+      statusEl.textContent = "Syncing...";
+
+      try {
+        await fetch(CONFIG.webAppUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(entry)
+        });
+        statusEl.textContent = "Saved locally & sent to Google Sheet (BB_Field_Sync).";
+      } catch (e) {
+        statusEl.textContent = "Saved locally. Sync error: " + e.message;
+      }
+    }
+
+    document.getElementById("total").addEventListener("input", updateSummary);
+    document.getElementById("paid").addEventListener("input", updateSummary);
+    document.getElementById("type").addEventListener("change", updateSummary);
+    updateSummary();
+  </script>
+</body>
+</html>
