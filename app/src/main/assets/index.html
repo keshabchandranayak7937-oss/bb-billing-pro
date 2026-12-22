@@ -39,4 +39,80 @@
 
     <div class="summary">
       <div><strong>Last Saved:</strong> <span id="lastSaved">-</span></div>
-      <div><strong>Due:</strong> <span id
+      <div><strong>Due:</strong> <span id="duePreview">0</span></div>
+    </div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwWsXB1lajLEdcXhzakGgi-7AP43TBtC-xUy3xosxWGHE8eV7HfQ9svQkp06inlcncM_Q/exec';
+    const SYNC_TOKEN = 'BB_SYNC_2026';
+    const SOURCE_APP = 'com.bbenterprises.billing.pro';
+
+    const typeEl = document.getElementById('type');
+    const partyEl = document.getElementById('party');
+    const totalEl = document.getElementById('total');
+    const paidEl = document.getElementById('paid');
+    const duePreviewEl = document.getElementById('duePreview');
+    const statusEl = document.getElementById('status');
+    const lastSavedEl = document.getElementById('lastSaved');
+    const saveBtn = document.getElementById('saveBtn');
+
+    function updateDuePreview() {
+      const total = Number(totalEl.value || 0);
+      const paid = Number(paidEl.value || 0);
+      duePreviewEl.textContent = total - paid;
+    }
+
+    totalEl.addEventListener('input', updateDuePreview);
+    paidEl.addEventListener('input', updateDuePreview);
+
+    saveBtn.addEventListener('click', async () => {
+      const entryType = typeEl.value;
+      const party = partyEl.value.trim();
+      const total = Number(totalEl.value || 0);
+      const paid = Number(paidEl.value || 0);
+      const due = total - paid;
+      const recordId = 'BB-' + Date.now();
+      const timestamp = new Date().toISOString();
+
+      const payload = {
+        token: SYNC_TOKEN,
+        record_id: recordId,
+        timestamp: timestamp,
+        created_at: timestamp,
+        type: entryType,
+        party: party,
+        party_name: party,
+        total: total,
+        total_amt: total,
+        paid: paid,
+        advance_amt: paid,
+        due: due,
+        due_amt: due,
+        source_app: SOURCE_APP
+      };
+
+      const localRecords = JSON.parse(localStorage.getItem('bb_billing_records') || '[]');
+      localRecords.push(payload);
+      localStorage.setItem('bb_billing_records', JSON.stringify(localRecords));
+      lastSavedEl.textContent = `${entryType} - ${party || 'NA'} (${total})`;
+      statusEl.textContent = 'Saving locally & sending to Google Sheet...';
+
+      try {
+        await fetch(WEB_APP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        statusEl.textContent = 'Saved locally & sent to Google Sheet (BB_Field_Sync)';
+      } catch (err) {
+        statusEl.textContent = 'Saved locally, sync error: ' + err.message;
+      }
+    });
+
+    updateDuePreview();
+  </script>
+</body>
+</html>
+
